@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 458" role="img" aria-labelledby="title description">
+  <title id="title">CASSR backbone overview</title>
+  <desc id="description">Pooled video, audio, and text features plus a question embedding enter the CASSR backbone. CGMITN produces six soft weights. Two stages of CMRA produce a representation for each modality ordering. The weighted sum feeds a classification head.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#41546d"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, Arial, sans-serif; fill: #172a42; }
+      .heading { font-size: 24px; font-weight: 700; }
+      .label { font-size: 17px; font-weight: 700; }
+      .body { font-size: 14px; }
+      .caption { font-size: 13px; fill: #3b526d; }
+      .route { font-size: 16px; font-weight: 600; }
+      .wire { fill: none; stroke: #41546d; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="998" height="456" rx="22" fill="#f7f9fc" stroke="#d6e0eb"/>
+  <text class="heading" x="29" y="40">Context-Anchored Sequential Semantic Reconstruction</text>
+
+  <rect x="28" y="74" width="188" height="346" rx="14" fill="#fff" stroke="#ccd9e8"/>
+  <text class="label" x="46" y="104">Encoded inputs</text>
+  <rect x="46" y="137" width="152" height="44" rx="8" fill="#e9f0f8"/>
+  <rect x="46" y="192" width="152" height="44" rx="8" fill="#e9f0f8"/>
+  <rect x="46" y="247" width="152" height="44" rx="8" fill="#e9f0f8"/>
+  <rect x="46" y="346" width="152" height="52" rx="8" fill="#def2ec"/>
+  <text class="body" x="60" y="164">Video · Zᵥ</text>
+  <text class="body" x="60" y="219">Audio · Zₐ</text>
+  <text class="body" x="60" y="274">Text · Zₜ</text>
+  <text class="caption" x="46" y="319">Pooled feature per modality</text>
+  <text class="body" x="60" y="369">Question embedding</text>
+  <text class="caption" x="60" y="388">Context anchor E_q</text>
+
+  <rect x="264" y="74" width="426" height="100" rx="14" fill="#e4f5ef" stroke="#7bb3a4"/>
+  <text class="label" x="282" y="105">CGMITN · trajectory routing</text>
+  <text class="body" x="282" y="132">Concatenated inputs → MLP → six route logits</text>
+  <text class="body" x="282" y="154">Temperature-scaled soft weights</text>
+
+  <rect x="264" y="207" width="426" height="213" rx="14" fill="#fff" stroke="#ccd9e8"/>
+  <text class="label" x="282" y="238">Six candidate trajectories</text>
+  <text class="caption" x="282" y="263">Two successive CMRA stages per ordering</text>
+
+  <g fill="#e9f0f8">
+    <rect x="282" y="279" width="183" height="31" rx="7"/>
+    <rect x="483" y="279" width="189" height="31" rx="7"/>
+    <rect x="282" y="320" width="183" height="31" rx="7"/>
+    <rect x="483" y="320" width="189" height="31" rx="7"/>
+    <rect x="282" y="361" width="183" height="31" rx="7"/>
+    <rect x="483" y="361" width="189" height="31" rx="7"/>
+  </g>
+  <g class="route" text-anchor="middle">
+    <text x="373" y="301">V → A → T</text>
+    <text x="577" y="301">V → T → A</text>
+    <text x="373" y="342">A → V → T</text>
+    <text x="577" y="342">A → T → V</text>
+    <text x="373" y="383">T → V → A</text>
+    <text x="577" y="383">T → A → V</text>
+  </g>
+
+  <rect x="743" y="182" width="228" height="114" rx="14" fill="#eaf0fd" stroke="#a3b5df"/>
+  <text class="label" x="763" y="214">Weighted sum</text>
+  <text class="body" x="763" y="241">Six weights × six features</text>
+  <text class="caption" x="763" y="265">One unified embedding</text>
+  <rect x="743" y="341" width="228" height="79" rx="14" fill="#fff" stroke="#ccd9e8"/>
+  <text class="label" x="763" y="373">Classification head</text>
+  <text class="caption" x="763" y="398">Class logits</text>
+
+  <path class="wire" d="M216 124 H264"/>
+  <path class="wire" d="M216 314 H264"/>
+  <path class="wire" d="M690 124 H715 V211 H743"/>
+  <path class="wire" d="M690 314 H715 V267 H743"/>
+  <path class="wire" d="M857 296 V341"/>
+</svg>
