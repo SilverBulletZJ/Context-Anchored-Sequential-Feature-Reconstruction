@@ -59,11 +59,25 @@ print(result.logits.shape)  # torch.Size([4, 2])
 
 The route dimension follows the order `V→A→T`, `V→T→A`, `A→V→T`, `A→T→V`, `T→V→A`, `T→A→V`. Pass `linear_temperature(epoch)` once per epoch for the schedule in Section 3.3. The zero-based endpoints are `0 → 1.0` and `49 → 0.1`.
 
+## Sequence support
+
+To enable context-dependent selection **within** an incoming modality, pass encoded token features `[B, L, H]` for that modality. The three sequence lengths can differ, and sequence and pooled inputs can be mixed. Optional `video_padding_mask`, `audio_padding_mask`, and `text_padding_mask` tensors are boolean `[B, L]`, with `True` for padding. Each sample must have at least one valid token per modality.
+
+```python
+video_tokens = torch.randn(4, 8, 256)
+video_padding = torch.zeros(4, 8, dtype=torch.bool)
+video_padding[0, 5:] = True
+result = model(video_tokens, audio, text, context, tau=0.1,
+               video_padding_mask=video_padding)
+```
+
+CMRA forms one FiLM-modulated query from the current trajectory state and projects the valid incoming tokens into keys and values. With multiple distinguishable tokens, changing the question embedding can change the attention weights and the correction itself. Masked means provide the first state of each trajectory and the modality inputs to CGMITN. The six trajectory representations and the classifier interface keep their original shapes. Encoders can supply positional information when temporal order matters.
+
 ## Implementation and scope
 
-- **CMRA (Section 3.2, Eqs. 1–4).** FiLM modulates the query using the question embedding, and projected keys and values come from the incoming modality. With one pooled support vector, each head has a single attention score, whose softmax is 1. The query therefore does not change the attention output through attention weights in this tensor interface. The question embedding also enters CGMITN directly and can change the trajectory weights.
+- **CMRA (Section 3.2, Eqs. 1–4).** The original pooled-vector interface remains available. With only one valid support position, the attention weight is 1. In all-vector mode, the question embedding affects fusion through CGMITN's trajectory weights.
 - **CGMITN (Section 3.3, Eqs. 5–7).** Training samples Gumbel noise and uses soft trajectory weights. Evaluation defaults to deterministic softmax of the trajectory logits divided by `tau`, a release choice for repeatable inference. Pass `sample_gumbel=True` during evaluation to enable noise.
-- **Release boundary.** The code covers latent-space fusion, classification, the objective helpers, and the synthetic example. This standalone implementation follows the paper's method equations. Its synthetic test checks the implementation on generated inputs. Reproducing the reported scores requires the original experimental inputs and protocol.
+- **Release boundary.** The code covers latent-space fusion, classification, the objective helpers, and synthetic tests. Sequence support extends the pooled-vector implementation and has been tested on synthetic inputs. The reported paper scores do not evaluate sequence mode. Parameter names and shapes are compatible with the earlier release. Train or fine-tune in sequence mode to learn context-sensitive attention.
 
 ## Citation
 
