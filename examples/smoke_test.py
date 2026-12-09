@@ -8,6 +8,67 @@ from cassr import CASSR, TRAJECTORY_ORDER, cassr_loss, linear_temperature
 from cassr.losses import orthogonality_loss, supervised_contrastive_loss
 
 
+def check_sequence_inputs() -> None:
+    model = CASSR(hidden_dim=8, context_dim=6, num_heads=2).eval()
+    video, audio, text = torch.randn(2, 4, 8), torch.randn(2, 3, 8), torch.randn(2, 8)
+    context = torch.randn(2, 6)
+    video_mask = torch.tensor([[False, False, True, True], [False, False, False, True]])
+    audio_mask = torch.tensor([[False, False, False], [False, False, True]])
+    masks = dict(video_padding_mask=video_mask, audio_padding_mask=audio_mask)
+    with torch.no_grad():
+        output = model(video, audio, text, context, tau=1.0, **masks)
+        changed = model(video, audio, text, -context, tau=1.0, **masks)
+        # ATV and VAT both attend to multiple audio or video tokens at stage 1.
+        assert (output.stage1_corrections - changed.stage1_corrections).abs().max() > 1e-5
+        assert (output.stage2_corrections - changed.stage2_corrections).abs().max() > 1e-5
+        for index, (start, middle, end) in enumerate(TRAJECTORY_ORDER):
+            memory = dict(V=video, A=audio, T=text)
+            padding = dict(V=video_mask, A=audio_mask, T=None)
+            pooled = dict(
+                V=video.masked_fill(video_mask[..., None], 0).sum(1) / (~video_mask).sum(1, keepdim=True),
+                A=audio.masked_fill(audio_mask[..., None], 0).sum(1) / (~audio_mask).sum(1, keepdim=True),
+                T=text,
+            )
+            state, delta1 = model.stage1(
+                pooled[start], memory[middle], context, incoming_padding_mask=padding[middle],
+            )
+            final, delta2 = model.stage2(
+                state, memory[end], context, incoming_padding_mask=padding[end],
+            )
+            torch.testing.assert_close(output.trajectory_embeddings[:, index], final)
+            torch.testing.assert_close(output.stage1_corrections[:, index], delta1)
+            torch.testing.assert_close(output.stage2_corrections[:, index], delta2)
+        contaminated = video.masked_fill(video_mask[..., None], float("nan"))
+        padded = torch.cat((contaminated, torch.full_like(video[:, :1], float("nan"))), dim=1)
+        padded_mask = torch.cat((video_mask, torch.ones_like(video_mask[:, :1])), dim=1)
+        padding_output = model(
+            padded, audio, text, context, tau=1.0,
+            video_padding_mask=padded_mask, audio_padding_mask=audio_mask,
+        )
+        for field in vars(output):
+            torch.testing.assert_close(getattr(output, field), getattr(padding_output, field))
+        vectors = (video[:, 0], audio[:, 0], text)
+        original = model(*vectors, context, tau=1.0)
+        single_token = model(
+            *(v.unsqueeze(1) for v in vectors), context, tau=1.0,
+            video_padding_mask=torch.zeros(2, 1, dtype=torch.bool),
+        )
+        for field in vars(original):
+            torch.testing.assert_close(getattr(original, field), getattr(single_token, field))
+
+    video.requires_grad_()
+    result = model(video, audio, text, context, tau=1.0, **masks)
+    result.stage1_corrections.square().sum().backward()
+    assert torch.isfinite(video.grad).all() and video.grad[video_mask].count_nonzero() == 0
+    assert model.stage1.film[0].weight.grad.norm() > 0
+    try:
+        model(video, audio, text, context, tau=1.0, video_padding_mask=torch.ones_like(video_mask))
+    except ValueError as error:
+        assert "at least one valid token" in str(error)
+    else:
+        raise AssertionError("Expected fully padded samples to be rejected")
+
+
 def main() -> None:
     torch.manual_seed(42)
     batch, width, context_width = 4, 16, 24
@@ -67,6 +128,7 @@ def main() -> None:
     assert same_embedding.grad is not None and torch.isfinite(same_embedding.grad).all()
     singleton = supervised_contrastive_loss(same_embedding[:1], labels[:1], 0.07)
     torch.testing.assert_close(singleton, torch.tensor(0.0))
+    check_sequence_inputs()
     print("CASSR CPU smoke test passed (forward, gradients, six paths, routing, and losses).")
 
 
